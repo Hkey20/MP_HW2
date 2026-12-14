@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:local_auth/local_auth.dart';
 import '../core/utils/persian_utils.dart';
 import '../providers/campus_providers.dart';
 
@@ -11,23 +14,130 @@ class LockScreen extends ConsumerStatefulWidget {
   ConsumerState<LockScreen> createState() => _LockScreenState();
 }
 
-class _LockScreenState extends ConsumerState<LockScreen> {
+class _LockScreenState extends ConsumerState<LockScreen>
+    with WidgetsBindingObserver {
+  final LocalAuthentication _localAuth = LocalAuthentication();
   String _pin = '';
   bool _hasError = false;
+  String? _statusMessage;
+  bool _biometricBusy = false;
+  bool _promptedOnResume = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeAutoPromptBiometrics();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _maybeAutoPromptBiometrics();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _promptedOnResume = false;
+    }
+  }
+
+  void _maybeAutoPromptBiometrics() {
+    if (!mounted || kIsWeb || _promptedOnResume || _biometricBusy) return;
+    final profile = ref.read(campusProvider).profile;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (profile.biometricEnabled &&
+        (lifecycle == null || lifecycle == AppLifecycleState.resumed)) {
+      _promptedOnResume = true;
+      _authenticateWithBiometrics();
+    }
+  }
+
+  Future<void> _authenticateWithBiometrics() async {
+    if (_biometricBusy) return;
+    if (kIsWeb) {
+      setState(() {
+        _hasError = true;
+        _statusMessage =
+            'احراز هویت بیومتریک در مرورگر پشتیبانی نمی‌شود؛ پین را وارد کنید.';
+      });
+      return;
+    }
+
+    final notifier = ref.read(campusProvider.notifier);
+    setState(() {
+      _biometricBusy = true;
+      _hasError = false;
+      _statusMessage = null;
+    });
+    notifier.setBiometricAuthInProgress(true);
+
+    try {
+      final isSupported = await _localAuth.isDeviceSupported();
+      final canCheck = await _localAuth.canCheckBiometrics;
+      if (!isSupported && !canCheck) {
+        if (!mounted) return;
+        setState(() {
+          _hasError = true;
+          _statusMessage =
+              'سنسور بیومتریک روی این دستگاه فعال نیست؛ از پین استفاده کنید.';
+        });
+        return;
+      }
+
+      final didAuthenticate = await _localAuth.authenticate(
+        localizedReason:
+            'برای ورود به کمپس‌لایف، اثر انگشت یا چهره خود را تأیید کنید',
+        options: const AuthenticationOptions(
+          biometricOnly: true,
+          stickyAuth: true,
+        ),
+      );
+
+      if (!mounted) return;
+      if (didAuthenticate) {
+        notifier.unlockWithBiometrics();
+      } else {
+        setState(() {
+          _hasError = true;
+          _statusMessage =
+              'تأیید بیومتریک انجام نشد؛ دوباره تلاش کنید یا پین بزنید.';
+        });
+      }
+    } on PlatformException catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _hasError = true;
+        _statusMessage =
+            'امکان بررسی بیومتریک وجود ندارد؛ لطفاً پین را وارد کنید.';
+      });
+    } finally {
+      notifier.setBiometricAuthInProgress(false);
+      if (mounted) {
+        setState(() => _biometricBusy = false);
+      }
+    }
+  }
 
   void _onDigit(String d) {
     if (_pin.length >= 4) return;
     setState(() {
       _hasError = false;
+      _statusMessage = null;
       _pin += d;
     });
     if (_pin.length == 4) {
-      final expected = ref.read(campusProvider).profile.pinCode;
-      if (_pin == expected) {
-        ref.read(campusProvider.notifier).unlockWithPin(_pin);
-      } else {
+      final ok = ref.read(campusProvider.notifier).unlockWithPin(_pin);
+      if (!ok) {
         setState(() {
           _hasError = true;
+          _statusMessage = 'پین وارد شده نادرست است.';
           _pin = '';
         });
       }
@@ -54,9 +164,8 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                _hasError
-                    ? 'پین وارد شده نادرست است (پیش‌فرض: ۱۲۳۴)'
-                    : 'پین ۴ رقمی را وارد کنید',
+                _statusMessage ?? 'پین ۴ رقمی را وارد کنید',
+                textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: _hasError ? scheme.error : null,
                     ),
@@ -110,12 +219,19 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                           height: 60,
                           child: profile.biometricEnabled
                               ? IconButton(
-                                  tooltip: 'ورود با اثر انگشت',
-                                  onPressed: () => ref
-                                      .read(campusProvider.notifier)
-                                      .unlockWithPin(profile.pinCode),
-                                  icon: Icon(Icons.fingerprint_rounded,
-                                      size: 30, color: scheme.primary),
+                                  tooltip: 'ورود با اثر انگشت یا چهره',
+                                  onPressed: _biometricBusy
+                                      ? null
+                                      : _authenticateWithBiometrics,
+                                  icon: _biometricBusy
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2),
+                                        )
+                                      : Icon(Icons.fingerprint_rounded,
+                                          size: 30, color: scheme.primary),
                                 )
                               : null,
                         ),

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/utils/persian_utils.dart';
 import '../data/database/app_database.dart';
 import '../data/models/campus_models.dart';
 import '../data/seed_data.dart';
+
+final sharedPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
 
 class CampusState {
   const CampusState({
@@ -20,6 +23,7 @@ class CampusState {
     required this.locale,
     required this.hasCompletedOnboarding,
     required this.isUnlocked,
+    this.isAuthenticatingBiometric = false,
   });
 
   final StudentProfile profile;
@@ -35,6 +39,7 @@ class CampusState {
   final Locale locale;
   final bool hasCompletedOnboarding;
   final bool isUnlocked;
+  final bool isAuthenticatingBiometric;
 
   Semester get activeSemester => semesters.firstWhere(
         (s) => !s.isArchived,
@@ -58,6 +63,7 @@ class CampusState {
     Locale? locale,
     bool? hasCompletedOnboarding,
     bool? isUnlocked,
+    bool? isAuthenticatingBiometric,
   }) {
     return CampusState(
       profile: profile ?? this.profile,
@@ -74,15 +80,51 @@ class CampusState {
       hasCompletedOnboarding:
           hasCompletedOnboarding ?? this.hasCompletedOnboarding,
       isUnlocked: isUnlocked ?? this.isUnlocked,
+      isAuthenticatingBiometric:
+          isAuthenticatingBiometric ?? this.isAuthenticatingBiometric,
     );
   }
 }
 
 class CampusNotifier extends Notifier<CampusState> {
+  static const _kOnboardingKey = 'campus_onboarding_done';
+  static const _kPinEnabledKey = 'campus_pin_enabled';
+  static const _kPinCodeKey = 'campus_pin_code';
+  static const _kBiometricEnabledKey = 'campus_biometric_enabled';
+  static const _kThemeModeKey = 'campus_theme_mode';
+  static const _kLocaleCodeKey = 'campus_locale_code';
+
+  SharedPreferences? get _prefs => ref.read(sharedPreferencesProvider);
+
   @override
   CampusState build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final hasCompletedOnboarding = prefs?.getBool(_kOnboardingKey) ?? false;
+    final pinEnabled =
+        prefs?.getBool(_kPinEnabledKey) ?? SeedData.defaultProfile.pinEnabled;
+    final pinCode =
+        prefs?.getString(_kPinCodeKey) ?? SeedData.defaultProfile.pinCode;
+    final biometricEnabled = prefs?.getBool(_kBiometricEnabledKey) ??
+        SeedData.defaultProfile.biometricEnabled;
+    final savedTheme = prefs?.getString(_kThemeModeKey);
+    final themeMode = switch (savedTheme) {
+      'dark' => ThemeMode.dark,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.light,
+    };
+    final savedLocale = prefs?.getString(_kLocaleCodeKey) ?? 'fa';
+    final locale = savedLocale == 'en'
+        ? const Locale('en', 'US')
+        : const Locale('fa', 'IR');
+
+    final profile = SeedData.defaultProfile.copyWith(
+      pinEnabled: pinEnabled,
+      pinCode: pinCode,
+      biometricEnabled: pinEnabled && biometricEnabled,
+    );
+
     return CampusState(
-      profile: SeedData.defaultProfile,
+      profile: profile,
       semesters: SeedData.semesters(),
       courses: SeedData.courses(),
       sessions: SeedData.sessions(),
@@ -91,44 +133,89 @@ class CampusNotifier extends Notifier<CampusState> {
       exams: SeedData.exams(),
       events: SeedData.events(),
       notifications: SeedData.notifications(),
-      themeMode: ThemeMode.light,
-      locale: const Locale('fa', 'IR'),
-      hasCompletedOnboarding: false,
-      isUnlocked: true,
+      themeMode: themeMode,
+      locale: locale,
+      hasCompletedOnboarding: hasCompletedOnboarding,
+      isUnlocked: !(hasCompletedOnboarding && pinEnabled),
     );
   }
 
   void completeOnboarding() {
+    _prefs?.setBool(_kOnboardingKey, true);
     state = state.copyWith(hasCompletedOnboarding: true);
   }
 
   void setThemeMode(ThemeMode mode) {
+    final code = switch (mode) {
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+      ThemeMode.light => 'light',
+    };
+    _prefs?.setString(_kThemeModeKey, code);
     state = state.copyWith(themeMode: mode);
   }
 
   void setLocale(Locale locale) {
+    _prefs?.setString(_kLocaleCodeKey, locale.languageCode);
     state = state.copyWith(locale: locale);
   }
 
-  void unlockWithPin(String pin) {
+  bool unlockWithPin(String pin) {
     if (pin == state.profile.pinCode) {
       state = state.copyWith(isUnlocked: true);
+      return true;
     }
+    return false;
+  }
+
+  void unlockWithBiometrics() {
+    state = state.copyWith(
+      isUnlocked: true,
+      isAuthenticatingBiometric: false,
+    );
+  }
+
+  void setBiometricAuthInProgress(bool value) {
+    state = state.copyWith(isAuthenticatingBiometric: value);
   }
 
   void lockApp() {
-    if (state.profile.pinEnabled) {
+    if (state.profile.pinEnabled && !state.isAuthenticatingBiometric) {
       state = state.copyWith(isUnlocked: false);
     }
   }
 
-  void togglePinLock(bool enabled) {
+  void enablePinLock(String newPin) {
+    _prefs?.setBool(_kPinEnabledKey, true);
+    _prefs?.setString(_kPinCodeKey, newPin);
     state = state.copyWith(
-      profile: state.profile.copyWith(pinEnabled: enabled),
+      profile: state.profile.copyWith(
+        pinEnabled: true,
+        pinCode: newPin,
+      ),
+    );
+  }
+
+  void changePin(String newPin) {
+    _prefs?.setString(_kPinCodeKey, newPin);
+    state = state.copyWith(
+      profile: state.profile.copyWith(pinCode: newPin),
+    );
+  }
+
+  void disablePinLock() {
+    _prefs?.setBool(_kPinEnabledKey, false);
+    _prefs?.setBool(_kBiometricEnabledKey, false);
+    state = state.copyWith(
+      profile: state.profile.copyWith(
+        pinEnabled: false,
+        biometricEnabled: false,
+      ),
     );
   }
 
   void toggleBiometric(bool enabled) {
+    _prefs?.setBool(_kBiometricEnabledKey, enabled);
     state = state.copyWith(
       profile: state.profile.copyWith(biometricEnabled: enabled),
     );

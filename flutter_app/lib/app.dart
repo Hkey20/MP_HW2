@@ -11,11 +11,43 @@ import 'screens/profile_screen.dart';
 import 'screens/splash_onboarding_screens.dart';
 import 'screens/timetable_screen.dart';
 
-class CampusLifeApp extends ConsumerWidget {
+class CampusLifeApp extends ConsumerStatefulWidget {
   const CampusLifeApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CampusLifeApp> createState() => _CampusLifeAppState();
+}
+
+class _CampusLifeAppState extends ConsumerState<CampusLifeApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
+    if (lifecycleState == AppLifecycleState.paused ||
+        lifecycleState == AppLifecycleState.hidden) {
+      final current = ref.read(campusProvider);
+      if (current.hasCompletedOnboarding &&
+          current.profile.pinEnabled &&
+          !current.isAuthenticatingBiometric &&
+          current.isUnlocked) {
+        ref.read(campusProvider.notifier).lockApp();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(campusProvider);
     final isRtl = state.locale.languageCode == 'fa';
 
@@ -43,7 +75,7 @@ class CampusLifeApp extends ConsumerWidget {
       },
       home: !state.hasCompletedOnboarding
           ? const OnboardingFlowScreen()
-          : !state.isUnlocked
+          : (state.profile.pinEnabled && !state.isUnlocked)
               ? const LockScreen()
               : const CampusMainShell(),
     );

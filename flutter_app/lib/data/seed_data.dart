@@ -10,8 +10,8 @@ abstract final class SeedData {
     major: 'مهندسی کامپیوتر',
     gpa: 18.45,
     pinCode: '1234',
-    pinEnabled: true,
-    biometricEnabled: true,
+    pinEnabled: false,
+    biometricEnabled: false,
   );
 
   static List<Semester> semesters() => [
