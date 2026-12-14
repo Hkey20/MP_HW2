@@ -349,6 +349,174 @@ class CampusNotifier extends Notifier<CampusState> {
     state = state.copyWith(sessions: [...state.sessions, session]);
   }
 
+  void addAssignment({
+    required int courseId,
+    required String title,
+    String? description,
+    required DateTime deadline,
+    List<String> checklistTitles = const [],
+  }) {
+    final nextId =
+        state.assignments.fold<int>(0, (m, a) => a.id > m ? a.id : m) + 1;
+    var nextItemId = state.assignments
+            .expand((a) => a.checklist)
+            .fold<int>(0, (m, c) => c.id > m ? c.id : m) +
+        1;
+    final checklist = checklistTitles
+        .where((t) => t.trim().isNotEmpty)
+        .toList()
+        .asMap()
+        .entries
+        .map(
+          (entry) => ChecklistItem(
+            id: nextItemId++,
+            assignmentId: nextId,
+            title: entry.value.trim(),
+            isDone: false,
+            sortOrder: entry.key,
+          ),
+        )
+        .toList();
+
+    final assignment = Assignment(
+      id: nextId,
+      courseId: courseId,
+      title: title.trim(),
+      description:
+          description?.trim().isEmpty == true ? null : description?.trim(),
+      originalDeadline: deadline,
+      isCompleted: false,
+      createdAt: DateTime.now(),
+      checklist: checklist,
+    );
+    state = state.copyWith(assignments: [...state.assignments, assignment]);
+  }
+
+  void addProject({
+    required int courseId,
+    required String title,
+    String? description,
+    required String initialPhaseTitle,
+    required DateTime initialPhaseDeadline,
+    List<String> taskTitles = const [],
+  }) {
+    final nextProjId =
+        state.projects.fold<int>(0, (m, p) => p.id > m ? p.id : m) + 1;
+    final nextPhaseId = state.projects
+            .expand((p) => p.phases)
+            .fold<int>(0, (m, ph) => ph.id > m ? ph.id : m) +
+        1;
+    var nextTaskId = state.projects
+            .expand((p) => p.phases)
+            .expand((ph) => ph.tasks)
+            .fold<int>(0, (m, t) => t.id > m ? t.id : m) +
+        1;
+
+    final tasks = taskTitles
+        .where((t) => t.trim().isNotEmpty)
+        .map(
+          (t) => ProjectTask(
+            id: nextTaskId++,
+            phaseId: nextPhaseId,
+            title: t.trim(),
+            isCompleted: false,
+          ),
+        )
+        .toList();
+
+    final project = CourseProject(
+      id: nextProjId,
+      courseId: courseId,
+      title: title.trim(),
+      description:
+          description?.trim().isEmpty == true ? null : description?.trim(),
+      createdAt: DateTime.now(),
+      phases: [
+        ProjectPhase(
+          id: nextPhaseId,
+          projectId: nextProjId,
+          phaseNumber: 1,
+          title: initialPhaseTitle.trim().isEmpty
+              ? 'فاز ۱: شروع و طراحی'
+              : initialPhaseTitle.trim(),
+          deadline: initialPhaseDeadline,
+          isCompleted: false,
+          tasks: tasks,
+        ),
+      ],
+    );
+    state = state.copyWith(projects: [...state.projects, project]);
+  }
+
+  void addProjectPhase({
+    required int projectId,
+    required String title,
+    required DateTime deadline,
+    List<String> taskTitles = const [],
+  }) {
+    final nextPhaseId = state.projects
+            .expand((p) => p.phases)
+            .fold<int>(0, (m, ph) => ph.id > m ? ph.id : m) +
+        1;
+    var nextTaskId = state.projects
+            .expand((p) => p.phases)
+            .expand((ph) => ph.tasks)
+            .fold<int>(0, (m, t) => t.id > m ? t.id : m) +
+        1;
+
+    final updated = state.projects.map((proj) {
+      if (proj.id != projectId) return proj;
+      final phaseNumber = proj.phases.length + 1;
+      final tasks = taskTitles
+          .where((t) => t.trim().isNotEmpty)
+          .map(
+            (t) => ProjectTask(
+              id: nextTaskId++,
+              phaseId: nextPhaseId,
+              title: t.trim(),
+              isCompleted: false,
+            ),
+          )
+          .toList();
+      final newPhase = ProjectPhase(
+        id: nextPhaseId,
+        projectId: projectId,
+        phaseNumber: phaseNumber,
+        title: title.trim(),
+        deadline: deadline,
+        isCompleted: false,
+        tasks: tasks,
+      );
+      return proj.copyWith(phases: [...proj.phases, newPhase]);
+    }).toList();
+    state = state.copyWith(projects: updated);
+  }
+
+  void addExam({
+    required int courseId,
+    required String title,
+    required ExamType examType,
+    required DateTime examDate,
+    required String classroom,
+    String? seatNumber,
+    String? topics,
+  }) {
+    final nextId = state.exams.fold<int>(0, (m, e) => e.id > m ? e.id : m) + 1;
+    final exam = Exam(
+      id: nextId,
+      courseId: courseId,
+      title: title.trim(),
+      examType: examType,
+      examDate: examDate,
+      classroom: classroom.trim().isEmpty ? 'تالار امتحانات' : classroom.trim(),
+      seatNumber:
+          seatNumber?.trim().isEmpty == true ? null : seatNumber?.trim(),
+      topics: topics?.trim().isEmpty == true ? null : topics?.trim(),
+      prepPercent: 0,
+    );
+    state = state.copyWith(exams: [...state.exams, exam]);
+  }
+
   void addEvent({
     required String title,
     required EventCategory category,
