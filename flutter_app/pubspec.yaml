@@ -1,0 +1,39 @@
+name: campuslife
+description: CampusLife — اپلیکیشن مدیریت زندگی تحصیلی دانشجویان (تمرین دوم برنامه‌سازی موبایل)
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  shared_preferences: ^2.3.4
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  shamsi_date: ^1.0.4
+  intl: ^0.20.3
+  file_picker: ^13.6.3
+  share_plus: ^13.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/campuslife_logo.png
+  # Uncomment after placing BNazanin.ttf and BNazaninBold.ttf inside assets/fonts/
+  # fonts:
+  #   - family: BNazanin
+  #     fonts:
+  #       - asset: assets/fonts/BNazanin.ttf
+  #       - asset: assets/fonts/BNazaninBold.ttf
+  #         weight: 700
