@@ -54,7 +54,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                     ),
                     const SizedBox(height: 28),
                     Text(
-                      'خوش‌آمدگویی به کمپس‌لایف',
+                      'به کمپس‌لایف خوش آمدید',
                       style: Theme.of(context).textTheme.headlineLarge,
                       textAlign: TextAlign.center,
                     ),
@@ -94,16 +94,14 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                       title: 'فارسی (پیشنهادی)',
                       subtitle: 'تقویم شمسی · راست‌چین RTL',
                       selected: state.locale.languageCode == 'fa',
-                      onTap: () =>
-                          notifier.setLocale(const Locale('fa', 'IR')),
+                      onTap: () => notifier.setLocale(const Locale('fa', 'IR')),
                     ),
                     const SizedBox(height: 12),
                     _OptionCard(
                       title: 'English',
                       subtitle: 'Gregorian Calendar · LTR',
                       selected: state.locale.languageCode == 'en',
-                      onTap: () =>
-                          notifier.setLocale(const Locale('en', 'US')),
+                      onTap: () => notifier.setLocale(const Locale('en', 'US')),
                     ),
                     const SizedBox(height: 28),
                     Text(

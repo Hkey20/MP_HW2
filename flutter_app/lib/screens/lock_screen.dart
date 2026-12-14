@@ -94,10 +94,8 @@ class _LockScreenState extends ConsumerState<LockScreen>
       final didAuthenticate = await _localAuth.authenticate(
         localizedReason:
             'برای ورود به کمپس‌لایف، اثر انگشت یا چهره خود را تأیید کنید',
-        options: const AuthenticationOptions(
-          biometricOnly: true,
-          stickyAuth: true,
-        ),
+        biometricOnly: defaultTargetPlatform != TargetPlatform.windows,
+        persistAcrossBackgrounding: true,
       );
 
       if (!mounted) return;
@@ -110,6 +108,13 @@ class _LockScreenState extends ConsumerState<LockScreen>
               'تأیید بیومتریک انجام نشد؛ دوباره تلاش کنید یا پین بزنید.';
         });
       }
+    } on LocalAuthException catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _hasError = true;
+        _statusMessage =
+            'امکان بررسی بیومتریک وجود ندارد؛ لطفاً پین را وارد کنید.';
+      });
     } on PlatformException catch (_) {
       if (!mounted) return;
       setState(() {

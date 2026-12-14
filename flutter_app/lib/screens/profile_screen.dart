@@ -272,10 +272,8 @@ class ProfileScreen extends ConsumerWidget {
 
       final verified = await auth.authenticate(
         localizedReason: 'برای فعال‌سازی ورود بیومتریک، هویت خود را تأیید کنید',
-        options: const AuthenticationOptions(
-          biometricOnly: true,
-          stickyAuth: true,
-        ),
+        biometricOnly: defaultTargetPlatform != TargetPlatform.windows,
+        persistAcrossBackgrounding: true,
       );
 
       if (!context.mounted) return;
@@ -289,6 +287,13 @@ class ProfileScreen extends ConsumerWidget {
           const SnackBar(content: Text('تأیید بیومتریک لغو یا ناموفق بود.')),
         );
       }
+    } on LocalAuthException catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('دسترسی به سنسور بیومتریک امکان‌پذیر نشد.'),
+        ),
+      );
     } on PlatformException catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -4,11 +4,13 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
-// TODO: Replace 401100000 with your actual student ID ({std_id})
+// TODO: Replace 401100000 with your actual student ID ({std_id}).
+// Note: Android/Gradle forbids package segments starting with a digit (e.g. ".401111232"),
+// so `namespace` stays fixed and `applicationId` prefixes a letter ("s") before the ID.
 def studentId = "402110949"
 
 android {
-    namespace = "ir.sharif.mp.${studentId}"
+    namespace = "ir.sharif.mp.campuslife"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -22,12 +24,16 @@ android {
     }
 
     defaultConfig {
-        applicationId = "ir.sharif.mp.${studentId}"
+        applicationId = "ir.sharif.mp.s${studentId}"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         resValue "string", "app_name", studentId
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     buildTypes {
