@@ -256,7 +256,7 @@ class CourseDetailsScreen extends ConsumerWidget {
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<int>(
-                  value: dayOfWeek,
+                  initialValue: dayOfWeek,
                   decoration: const InputDecoration(labelText: 'روز هفته'),
                   items: List.generate(
                     7,

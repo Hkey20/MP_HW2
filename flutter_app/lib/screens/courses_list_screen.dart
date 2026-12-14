@@ -287,7 +287,7 @@ class _CoursesListScreenState extends ConsumerState<CoursesListScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: DropdownButtonFormField<int>(
-                        value: credits,
+                        initialValue: credits,
                         decoration: const InputDecoration(labelText: 'واحد'),
                         items: [1, 2, 3, 4]
                             .map((u) => DropdownMenuItem(

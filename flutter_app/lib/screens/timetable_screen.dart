@@ -180,7 +180,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 14),
                 DropdownButtonFormField<int>(
-                  value: selectedCourseId,
+                  initialValue: selectedCourseId,
                   decoration: const InputDecoration(labelText: 'انتخاب درس'),
                   items: courses
                       .map((c) => DropdownMenuItem(
@@ -203,7 +203,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<int>(
-                  value: dayOfWeek,
+                  initialValue: dayOfWeek,
                   decoration: const InputDecoration(labelText: 'روز هفته'),
                   items: List.generate(
                     7,
